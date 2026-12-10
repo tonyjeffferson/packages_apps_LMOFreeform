@@ -324,6 +324,17 @@ class FreeformWindow(
             defaultDisplayRotation = defaultDisplayInfo.rotation
         }
         measureSize()
+        FreeformWindowSizeStore.load(
+            context,
+            appConfig.packageName,
+            appConfig.userId,
+            freeformConfig.densityDpi
+        )?.let { savedSize ->
+            freeformConfig.width = savedSize.width.coerceAtMost(defaultDisplayWidth)
+            freeformConfig.height = savedSize.height.coerceAtMost((defaultDisplayHeight * 0.9f).roundToInt())
+            dlog(TAG, "Restored freeform size for ${appConfig.packageName}: " +
+                    "${freeformConfig.width}x${freeformConfig.height}")
+        }
         measureScale()
         freeformConfig.apply {
             refreshRate = defaultDisplayInfo.refreshRate
@@ -782,6 +793,17 @@ class FreeformWindow(
 
     fun restoreWindowSize() {
         setWindowSize(freeformConfig.width, freeformConfig.height)
+    }
+
+    fun persistWindowSize() {
+        FreeformWindowSizeStore.save(
+            context,
+            appConfig.packageName,
+            appConfig.userId,
+            freeformConfig.width,
+            freeformConfig.height,
+            freeformConfig.densityDpi
+        )
     }
 
     fun changeOrientation() {

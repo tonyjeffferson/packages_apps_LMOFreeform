@@ -304,6 +304,7 @@ class ScaleTouchListener(private val window: FreeformWindow, private val isRight
                     window.freeformConfig.height = layout.layoutParams.height
                     window.makeSureFreeformInScreen()
                     window.measureScale()
+                    window.persistWindowSize()
                     window.resizeFreeformDisplay()
                     window.hideResizeVeil(delayMillis = 250L)
                 }
