@@ -128,6 +128,7 @@ class FreeformWindow(
     
     @Volatile private var isDestroyed = false
     private var landscapeImeSizeLimit: Size? = null
+    private var hasUserResizedSize = false
     private val updateImeLayoutRunnable = Runnable { updateImeLayout() }
 
     private val displayManager = context.getSystemService(DisplayManager::class.java)
@@ -146,10 +147,25 @@ class FreeformWindow(
                 info.appHeight == defaultDisplayHeight
             ) return
 
+            val wasPortrait = defaultDisplayRotation == Surface.ROTATION_0 ||
+                    defaultDisplayRotation == Surface.ROTATION_180
             defaultDisplayWidth = info.appWidth
             defaultDisplayHeight = info.appHeight
             defaultDisplayRotation = info.rotation
-            measureSize()
+            val isPortrait = defaultDisplayRotation == Surface.ROTATION_0 ||
+                    defaultDisplayRotation == Surface.ROTATION_180
+            if (hasUserResizedSize) {
+                if (wasPortrait != isPortrait) {
+                    val width = freeformConfig.width
+                    freeformConfig.width = freeformConfig.height
+                    freeformConfig.height = width
+                }
+                freeformConfig.width = freeformConfig.width.coerceAtMost(defaultDisplayWidth)
+                freeformConfig.height = freeformConfig.height
+                    .coerceAtMost((defaultDisplayHeight * 0.9f).roundToInt())
+            } else {
+                measureSize()
+            }
             actionsMenu?.dismiss()
             changeOrientation()
         }
@@ -328,10 +344,12 @@ class FreeformWindow(
             context,
             appConfig.packageName,
             appConfig.userId,
-            freeformConfig.densityDpi
+            freeformConfig.densityDpi,
+            defaultDisplayRotation
         )?.let { savedSize ->
             freeformConfig.width = savedSize.width.coerceAtMost(defaultDisplayWidth)
             freeformConfig.height = savedSize.height.coerceAtMost((defaultDisplayHeight * 0.9f).roundToInt())
+            hasUserResizedSize = true
             dlog(TAG, "Restored freeform size for ${appConfig.packageName}: " +
                     "${freeformConfig.width}x${freeformConfig.height}")
         }
@@ -344,6 +362,7 @@ class FreeformWindow(
     }
 
     fun measureSize() {
+        if (hasUserResizedSize) return
         val isPortrait = defaultDisplayRotation == Surface.ROTATION_0 ||
                 defaultDisplayRotation == Surface.ROTATION_180
         freeformConfig.apply {
@@ -796,13 +815,15 @@ class FreeformWindow(
     }
 
     fun persistWindowSize() {
+        hasUserResizedSize = true
         FreeformWindowSizeStore.save(
             context,
             appConfig.packageName,
             appConfig.userId,
             freeformConfig.width,
             freeformConfig.height,
-            freeformConfig.densityDpi
+            freeformConfig.densityDpi,
+            defaultDisplayRotation
         )
     }
 
